@@ -147,35 +147,53 @@ TESTING.md                   XSS + auth isolation test notes
 
 ## Design
 
-The UI was designed before it was built, in the [Glint design canvas](https://claude.ai/artifact/YEXHChKYuQyp5JSutBAMmu). The canvas has three frames: the workspace, sign in / sign up, and the public snapshot. The images below are renders of those frames, saved in [`docs/screenshots/`](docs/screenshots/). They show the design, not the deployed app.
+The UI was designed before it was built, in the [Glint design canvas](https://claude.ai/artifact/YEXHChKYuQyp5JSutBAMmu). The canvas has six frames, a desktop and a mobile version of each screen: the workspace, sign in / sign up, and the public snapshot. The images below are renders of those frames, saved in [`docs/screenshots/`](docs/screenshots/) with a `desktop-` or `mobile-` prefix. They show the design, not the deployed app.
 
-### Workspace: chat + live preview (1440 × 900)
+The app uses the desktop layout at 1024 px and wider (Tailwind's `lg` breakpoint) and the mobile layout below that.
+
+### Desktop
+
+#### Workspace: chat + live preview (1440 × 900)
 
 A three-column layout. On the left is the thread list with search. In the middle is the chat, with a mode switcher (UI Builder, Diagrammer, API Spec), a streaming reply and the composer. On the right is the artifact pane, with Preview and Code tabs, copy and Share snapshot.
 
-![Workspace with live preview](docs/screenshots/workspace.png)
+![Workspace with live preview](docs/screenshots/desktop-workspace.png)
 
 | Code tab | Share snapshot panel |
 |---|---|
-| ![Code tab with line numbers](docs/screenshots/workspace-code-tab.png) | ![Read-only link created panel](docs/screenshots/workspace-share.png) |
+| ![Code tab with line numbers](docs/screenshots/desktop-workspace-code-tab.png) | ![Read-only link created panel](docs/screenshots/desktop-workspace-share.png) |
 | **Provider error with Retry** | **Voice dictation on** |
-| ![Free-tier limit error with Retry button](docs/screenshots/workspace-error.png) | ![Mic button active](docs/screenshots/workspace-dictation.png) |
+| ![Free-tier limit error with Retry button](docs/screenshots/desktop-workspace-error.png) | ![Mic button active](docs/screenshots/desktop-workspace-dictation.png) |
 
-### Sign in / Sign up (1280 × 800)
+#### Sign in / Sign up (1280 × 800)
 
 The brand panel with the three modes is on the left. The auth form is on the right, with a tab for each of sign in and create account.
 
 | Sign in | Create account |
 |---|---|
-| ![Sign in](docs/screenshots/sign-in.png) | ![Create account](docs/screenshots/sign-up.png) |
+| ![Sign in](docs/screenshots/desktop-sign-in.png) | ![Create account](docs/screenshots/desktop-sign-up.png) |
 
-### Public snapshot, signed out (1440 × 860)
+#### Public snapshot, signed out (1440 × 860)
 
 The read-only page that a `/s/<id>` link opens. It shows one frozen artifact with Preview and Code tabs and a "Try Glint free" call to action.
 
 | Preview | Code |
 |---|---|
-| ![Public snapshot preview](docs/screenshots/public-snapshot.png) | ![Public snapshot code](docs/screenshots/public-snapshot-code.png) |
+| ![Public snapshot preview](docs/screenshots/desktop-public-snapshot.png) | ![Public snapshot code](docs/screenshots/desktop-public-snapshot-code.png) |
+
+### Mobile (390 × 844)
+
+On a phone the workspace shows one pane at a time. The top bar has a menu button, the thread title and mode, and a **Chat / Preview** switch. A dot on Preview means a new artifact is ready. Tapping an artifact card in the chat also opens it in Preview. The thread list, search, account and sign-out move into a drawer that slides in from the left. Share snapshot opens as a bottom sheet. Every control is at least 44 px tall, and text inputs use 16 px type so iOS doesn't zoom in when you tap them.
+
+| Chat | Preview | Code |
+|---|---|---|
+| ![Mobile chat view](docs/screenshots/mobile-workspace-chat.png) | ![Mobile preview view](docs/screenshots/mobile-workspace-preview.png) | ![Mobile code tab](docs/screenshots/mobile-workspace-code.png) |
+| **Threads drawer** | **Share sheet** | **Provider error with Retry** |
+| ![Threads drawer with account and sign out](docs/screenshots/mobile-threads-drawer.png) | ![Share snapshot bottom sheet](docs/screenshots/mobile-share-sheet.png) | ![Free-tier limit error](docs/screenshots/mobile-workspace-error.png) |
+| **Voice dictation on** | **Sign in** | **Create account** |
+| ![Mic button active](docs/screenshots/mobile-workspace-dictation.png) | ![Mobile sign in](docs/screenshots/mobile-sign-in.png) | ![Mobile create account](docs/screenshots/mobile-sign-up.png) |
+| **Public snapshot** | **Public snapshot, code** | |
+| ![Mobile public snapshot](docs/screenshots/mobile-public-snapshot.png) | ![Mobile public snapshot code](docs/screenshots/mobile-public-snapshot-code.png) | |
 
 ### Design tokens
 
