@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArtifactBody, CopyButton, KindBadge, Tabs } from "@/components/ArtifactViewer";
-import { Logo, Spark } from "@/components/Logo";
+import { Logo, LogoMark, Spark } from "@/components/Logo";
 import { useDictation } from "@/components/useDictation";
 import { artifactsOf, parseSegments, type Artifact } from "@/lib/artifacts";
 import { LIMITS } from "@/lib/limits";
@@ -63,6 +63,10 @@ export function Workspace({
   const [shareBusy, setShareBusy] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // Below the lg breakpoint only one pane shows at a time; the thread list becomes a drawer.
+  const [mobileView, setMobileView] = useState<"chat" | "preview">("chat");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [seenArtifacts, setSeenArtifacts] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -93,6 +97,8 @@ export function Workspace({
     if (streaming !== null) return;
     setActiveId(id);
     setShareOpen(false);
+    setDrawerOpen(false);
+    setMobileView("chat");
     setLastFailed(null);
     window.history.replaceState(null, "", id ? `/?t=${id}` : "/");
     if (id) loadThread(id);
@@ -239,6 +245,12 @@ export function Workspace({
 
   const selected = (selectedKey && allArtifacts.find((a) => a.key === selectedKey)) || allArtifacts[allArtifacts.length - 1] || null;
   const share = selected ? shares[selected.key] : undefined;
+  const unseenArtifacts = mobileView === "chat" && (allArtifacts.length > seenArtifacts || (selected !== null && !selected.complete));
+
+  function showView(view: "chat" | "preview") {
+    setMobileView(view);
+    setSeenArtifacts(allArtifacts.length);
+  }
 
   async function createShare() {
     if (!selected || !selected.complete) return;
@@ -279,6 +291,18 @@ export function Workspace({
     setShareOpen(false);
   }
 
+  // Escape closes the mobile drawer and the share sheet.
+  useEffect(() => {
+    if (!drawerOpen && !shareOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setDrawerOpen(false);
+      setShareOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen, shareOpen]);
+
   // Keep the chat pinned to the bottom while streaming.
   useEffect(() => {
     const el = scrollRef.current;
@@ -290,9 +314,9 @@ export function Workspace({
   const tooLong = input.length > LIMITS.messageChars;
 
   return (
-    <div className="flex h-screen min-h-[640px] flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden lg:min-h-[640px]">
       {/* Top bar */}
-      <header className="flex flex-wrap items-center gap-4 border-b border-line bg-panel px-5 py-2.5">
+      <header className="hidden flex-wrap items-center gap-4 border-b border-line bg-panel px-5 py-2.5 lg:flex">
         <Logo tagline />
         <div className="flex-1" />
         <div className="hidden items-center gap-2 text-xs text-muted md:flex">
@@ -312,24 +336,77 @@ export function Workspace({
         </form>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-wrap lg:flex-nowrap">
+      {/* Mobile top bar */}
+      <header className="flex h-[60px] shrink-0 items-center gap-1 border-b border-line bg-panel pl-1 pr-2.5 lg:hidden">
+        <button
+          type="button"
+          aria-label="Open threads"
+          aria-expanded={drawerOpen}
+          aria-controls="threads-drawer"
+          onClick={() => setDrawerOpen(true)}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-soft hover:bg-surface-2"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h1 className="truncate font-display text-[15px] font-semibold">{activeThread?.title ?? "New thread"}</h1>
+          <span className="truncate text-[11px] text-faint">
+            {modeLabel(mode)}
+            {allArtifacts.length > 0 && ` · ${allArtifacts.length} artifact${allArtifacts.length === 1 ? "" : "s"}`}
+          </span>
+        </div>
+        <div role="tablist" aria-label="View" className="flex shrink-0 gap-0.5 rounded-[11px] border border-line-2 bg-surface-2 p-[3px]">
+          {(["chat", "preview"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={mobileView === v}
+              onClick={() => showView(v)}
+              className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] ${mobileView === v ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {v === "chat" ? "Chat" : "Preview"}
+              {v === "preview" && unseenArtifacts && (
+                <>
+                  <span className="h-1.5 w-1.5 rounded-full bg-mint" aria-hidden="true" />
+                  <span className="sr-only">(new)</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="relative flex min-h-0 flex-1">
+        {drawerOpen && <div className="fixed inset-0 z-30 bg-[#08070b]/65 lg:hidden" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
         {/* Sidebar */}
-        <aside className="flex max-h-[40vh] w-full shrink-0 flex-col gap-3.5 border-b border-line bg-panel px-3 py-4 lg:max-h-none lg:w-[260px] lg:border-b-0 lg:border-r">
+        <aside
+          id="threads-drawer"
+          aria-label="Threads"
+          className={`fixed inset-y-0 left-0 z-40 flex w-[316px] max-w-[86vw] shrink-0 flex-col gap-3.5 border-r border-edge bg-panel px-3 pb-4 pt-2.5 transition-[transform,visibility] duration-200 lg:visible lg:static lg:z-auto lg:w-[260px] lg:max-w-none lg:translate-x-0 lg:border-line lg:py-4 lg:transition-none ${drawerOpen ? "translate-x-0" : "invisible -translate-x-full"}`}
+        >
+          <div className="flex h-11 items-center gap-2.5 pl-1 lg:hidden">
+            <LogoMark size={28} />
+            <span className="flex-1 font-display text-lg font-bold tracking-tight">Glint</span>
+            <button type="button" aria-label="Close threads" onClick={() => setDrawerOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-[10px] text-soft hover:bg-surface-2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => selectThread(null)}
             disabled={streaming !== null}
-            className="flex h-10 items-center justify-center gap-2 rounded-[10px] bg-violet font-semibold text-violet-ink hover:bg-violet-hi disabled:opacity-60"
+            className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-[10px] bg-violet font-semibold lg:h-10 text-violet-ink hover:bg-violet-hi disabled:opacity-60"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             New thread
           </button>
-          <label className="flex h-9 items-center gap-2 rounded-[10px] border border-line-2 bg-surface-2 px-2.5">
+          <label className="flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-line-2 bg-surface-2 px-3 lg:h-9 lg:px-2.5">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9A93A8" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search threads" aria-label="Search threads" className="w-full bg-transparent text-[13px] text-fg outline-none placeholder:text-faint" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search threads" aria-label="Search threads" className="w-full bg-transparent text-base text-fg outline-none placeholder:text-faint lg:text-[13px]" />
           </label>
           <div className="px-1.5 text-[11px] uppercase tracking-[0.08em] text-faint">Threads</div>
-          <nav aria-label="Threads" className="scroll-thin -mx-1 flex flex-1 flex-col gap-0.5 overflow-y-auto px-1">
+          <nav aria-label="Thread list" className="scroll-thin -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
             {filtered.length === 0 && <p className="px-2 py-3 text-[13px] text-faint">{threads.length ? "No matches." : "No threads yet — say hello."}</p>}
             {filtered.map((t) => (
               <div key={t.id} className={`group flex items-center rounded-lg ${t.id === activeId ? "bg-hover" : "hover:bg-surface-2"}`}>
@@ -337,16 +414,16 @@ export function Workspace({
                   type="button"
                   onClick={() => selectThread(t.id)}
                   aria-current={t.id === activeId ? "page" : undefined}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col gap-0.5 px-2.5 py-2 text-left"
+                  className="flex min-h-[52px] min-w-0 flex-1 flex-col gap-0.5 px-2.5 py-2 text-left lg:min-h-11"
                 >
-                  <span className="truncate text-[13px] text-fg">{t.title}</span>
-                  <span className="text-[11px] text-faint">{modeLabel(t.mode)} · {timeAgo(t.updated_at)}</span>
+                  <span className="truncate text-sm text-fg lg:text-[13px]">{t.title}</span>
+                  <span className="text-xs text-faint lg:text-[11px]">{modeLabel(t.mode)} · {timeAgo(t.updated_at)}</span>
                 </button>
-                <span className="flex opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
-                  <button type="button" aria-label={`Rename ${t.title}`} onClick={() => renameThread(t)} className="flex h-8 w-7 items-center justify-center text-faint hover:text-fg">
+                <span className="flex transition group-focus-within:opacity-100 group-hover:opacity-100 lg:opacity-0">
+                  <button type="button" aria-label={`Rename ${t.title}`} onClick={() => renameThread(t)} className="flex h-11 w-10 items-center justify-center text-faint hover:text-fg lg:h-8 lg:w-7">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /></svg>
                   </button>
-                  <button type="button" aria-label={`Delete ${t.title}`} onClick={() => deleteThread(t)} className="mr-1 flex h-8 w-7 items-center justify-center text-faint hover:text-coral">
+                  <button type="button" aria-label={`Delete ${t.title}`} onClick={() => deleteThread(t)} className="mr-1 flex h-11 w-10 items-center justify-center text-faint hover:text-coral lg:h-8 lg:w-7">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                   </button>
                 </span>
@@ -356,13 +433,28 @@ export function Workspace({
           <p className="hidden border-t border-line px-1.5 pt-2.5 text-[11px] leading-normal text-faint lg:block">
             Threads sync to your account — open them from any device.
           </p>
+          <div className="flex flex-col gap-2.5 border-t border-line pt-3 lg:hidden">
+            <span className="flex items-center gap-2 px-1 text-xs text-faint">
+              <span className="h-[7px] w-[7px] rounded-full bg-mint" />
+              {providerLabel} · free tier
+            </span>
+            <form action="/auth/signout" method="post" className="flex items-center gap-2">
+              <span className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-edge pl-1.5 pr-2.5">
+                <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-active text-[11px] font-semibold uppercase">{email.slice(0, 2)}</span>
+                <span className="truncate text-[13px]">{email}</span>
+              </span>
+              <button type="submit" className="h-11 shrink-0 rounded-full border border-edge px-3.5 text-[13px] text-soft hover:border-violet hover:text-fg">
+                Sign out
+              </button>
+            </form>
+          </div>
         </aside>
 
         {/* Chat */}
-        <main className="flex min-h-[520px] min-w-0 flex-[1_1_420px] flex-col border-line lg:border-r">
-          <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-            <h1 className="min-w-[160px] flex-1 truncate font-display text-[17px] font-semibold">{activeThread?.title ?? "New thread"}</h1>
-            <div role="tablist" aria-label="Assistant mode" className="flex gap-1 rounded-[10px] border border-line-2 bg-surface-2 p-[3px]">
+        <main className={`${mobileView === "chat" ? "flex" : "hidden"} min-h-0 min-w-0 flex-1 flex-col border-line lg:flex lg:min-h-[520px] lg:flex-[1_1_420px] lg:border-r`}>
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2.5 lg:px-5 lg:py-3">
+            <h1 className="hidden min-w-[160px] flex-1 truncate lg:block font-display text-[17px] font-semibold">{activeThread?.title ?? "New thread"}</h1>
+            <div role="tablist" aria-label="Assistant mode" className="flex flex-1 gap-0.5 rounded-[11px] border border-line-2 bg-surface-2 p-[3px] lg:flex-none lg:gap-1 lg:rounded-[10px]">
               {MODES.map((m) => (
                 <button
                   key={m.id}
@@ -372,7 +464,7 @@ export function Workspace({
                   title={m.blurb}
                   onClick={() => setMode(m.id)}
                   disabled={streaming !== null}
-                  className={`h-[30px] rounded-[7px] px-3 text-[13px] ${mode === m.id ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`}
+                  className={`h-[38px] flex-1 rounded-lg px-2 text-[13px] lg:h-[30px] lg:flex-none lg:rounded-[7px] lg:px-3 ${mode === m.id ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`}
                 >
                   {m.label}
                 </button>
@@ -380,12 +472,12 @@ export function Workspace({
             </div>
           </div>
 
-          <div ref={scrollRef} className="scroll-thin flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-6" aria-live="polite">
+          <div ref={scrollRef} className="scroll-thin flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 lg:gap-5 lg:px-5 lg:py-6" aria-live="polite">
             {loadingThread && <p className="text-[13px] text-faint">Loading thread…</p>}
             {!loadingThread && visibleMessages.length === 0 && <EmptyState mode={mode} onPick={(t) => setInput(t)} />}
             {visibleMessages.map((m) =>
               m.role === "user" ? (
-                <div key={m.id} className="max-w-[80%] self-end whitespace-pre-wrap break-words rounded-[14px_14px_4px_14px] border border-edge bg-hover px-3.5 py-3 leading-relaxed">
+                <div key={m.id} className="max-w-[86%] self-end lg:max-w-[80%] whitespace-pre-wrap break-words rounded-[14px_14px_4px_14px] border border-edge bg-hover px-3.5 py-3 leading-relaxed">
                   {m.content}
                 </div>
               ) : (
@@ -398,6 +490,7 @@ export function Workspace({
                     setSelectedKey(key);
                     setTab("preview");
                     setShareOpen(false);
+                    showView("preview");
                   }}
                 />
               ),
@@ -407,7 +500,7 @@ export function Workspace({
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF8A7A" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="mt-0.5 shrink-0"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>
                 <p className="flex-1 text-[13px] text-coral-fg">{error}</p>
                 {lastFailed && (
-                  <button type="button" onClick={() => send(lastFailed)} className="h-8 rounded-lg border border-coral-line px-3 text-[13px] text-coral hover:bg-coral-line/40">
+                  <button type="button" onClick={() => send(lastFailed)} className="h-10 shrink-0 rounded-[10px] border border-coral-line px-4 text-[13px] text-coral hover:bg-coral-line/40 lg:h-8 lg:rounded-lg lg:px-3">
                     Retry
                   </button>
                 )}
@@ -417,7 +510,7 @@ export function Workspace({
 
           {/* Composer */}
           <form
-            className="px-5 pb-4 pt-3"
+            className="px-3 pb-3.5 pt-2 lg:px-5 lg:pb-4 lg:pt-3"
             onSubmit={(e) => {
               e.preventDefault();
               send();
@@ -438,7 +531,7 @@ export function Workspace({
                   }
                 }}
                 placeholder={dictation.listening ? "Listening…" : "Describe a component, diagram or API spec…"}
-                className="scroll-thin max-h-48 resize-none bg-transparent text-sm leading-normal text-fg outline-none placeholder:text-faint"
+                className="scroll-thin max-h-48 resize-none bg-transparent text-base leading-normal lg:text-sm text-fg outline-none placeholder:text-faint"
               />
               <div className="flex items-center gap-2">
                 {dictation.supported && (
@@ -447,7 +540,7 @@ export function Workspace({
                     aria-label={dictation.listening ? "Stop dictation" : "Dictate with voice"}
                     aria-pressed={dictation.listening}
                     onClick={dictation.toggle}
-                    className={`flex h-10 w-10 items-center justify-center rounded-[10px] border ${dictation.listening ? "border-mint bg-mint-tint text-mint" : "border-edge text-soft hover:text-fg"}`}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl lg:h-10 lg:w-10 lg:rounded-[10px] border ${dictation.listening ? "border-mint bg-mint-tint text-mint" : "border-edge text-soft hover:text-fg"}`}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
                   </button>
@@ -459,11 +552,11 @@ export function Workspace({
                   {input.length.toLocaleString()} / {LIMITS.messageChars.toLocaleString()}
                 </span>
                 {streaming !== null ? (
-                  <button type="button" onClick={stop} aria-label="Stop generating" className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-edge text-soft hover:text-fg">
+                  <button type="button" onClick={stop} aria-label="Stop generating" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl lg:h-10 lg:w-10 lg:rounded-[10px] border border-edge text-soft hover:text-fg">
                     <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" /></svg>
                   </button>
                 ) : (
-                  <button type="submit" aria-label="Send message" disabled={!input.trim() || tooLong} className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-violet text-violet-ink hover:bg-violet-hi disabled:opacity-50">
+                  <button type="submit" aria-label="Send message" disabled={!input.trim() || tooLong} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl lg:h-10 lg:w-10 lg:rounded-[10px] bg-violet text-violet-ink hover:bg-violet-hi disabled:opacity-50">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
                   </button>
                 )}
@@ -473,8 +566,11 @@ export function Workspace({
         </main>
 
         {/* Preview */}
-        <section aria-label="Artifact preview" className="flex min-h-[520px] min-w-0 flex-[1_1_480px] flex-col bg-panel">
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-4 py-3">
+        <section
+          aria-label="Artifact preview"
+          className={`${mobileView === "preview" ? "flex" : "hidden"} min-h-0 min-w-0 flex-1 flex-col bg-panel lg:flex lg:min-h-[520px] lg:flex-[1_1_480px]`}
+        >
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 border-b border-line px-3 py-2.5 lg:gap-2.5 lg:px-4 lg:py-3">
             {selected ? (
               <>
                 <span className="font-mono text-[13px]">{selected.filename}</span>
@@ -484,7 +580,9 @@ export function Workspace({
             ) : (
               <span className="text-[13px] text-faint">Preview</span>
             )}
-            <div className="flex-1" />
+            <div className="hidden flex-1 lg:block" />
+            {/* Mobile: tabs and actions wrap onto their own row */}
+            <div className="basis-full lg:hidden" />
             {selected && (
               <>
                 <Tabs tab={tab} onChange={setTab} />
@@ -493,37 +591,52 @@ export function Workspace({
                   type="button"
                   onClick={() => (shareOpen ? setShareOpen(false) : createShare())}
                   disabled={!selected.complete || selected.key.startsWith(STREAM_ID)}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-violet px-3 text-[13px] font-medium text-violet hover:bg-violet-tint disabled:opacity-50"
+                  aria-expanded={shareOpen}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-violet text-[13px] font-medium text-violet hover:bg-violet-tint disabled:opacity-50 lg:h-9 lg:w-auto lg:rounded-lg lg:px-3"
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
-                  Share snapshot
+                  <span className="sr-only lg:not-sr-only">Share snapshot</span>
                 </button>
               </>
             )}
           </div>
 
           {shareOpen && selected && (
-            <div className="mx-4 mt-3 flex flex-col gap-2.5 rounded-xl border border-edge bg-surface-2 p-3.5">
+            <>
+            {/* Mobile: bottom sheet over a scrim. Desktop: inline panel above the preview. */}
+            <div className="fixed inset-0 z-40 bg-[#08070b]/65 lg:hidden" onClick={() => setShareOpen(false)} aria-hidden="true" />
+            <div
+              role="dialog"
+              aria-label="Share snapshot"
+              className="fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 rounded-t-[18px] border-t border-edge bg-surface-2 px-4 pb-6 pt-2.5 lg:static lg:z-auto lg:mx-4 lg:mt-3 lg:gap-2.5 lg:rounded-xl lg:border lg:p-3.5"
+            >
+              <span className="mx-auto h-1 w-10 rounded-full bg-[#423b52] lg:hidden" aria-hidden="true" />
+              <div className={`items-center gap-2 ${share ? "flex" : "flex lg:hidden"}`}>
+                <p className="flex-1 font-display text-lg font-semibold lg:font-sans lg:text-sm">{share ? "Read-only link created" : "Share snapshot"}</p>
+                <button type="button" aria-label="Close" onClick={() => setShareOpen(false)} className="-mr-2.5 flex h-11 w-11 items-center justify-center rounded-[10px] text-soft lg:hidden">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+              </div>
               {shareBusy && <p className="text-[13px] text-muted">Creating link…</p>}
               {shareError && <p role="alert" className="text-[13px] text-coral">{shareError}</p>}
               {share && (
                 <>
-                  <p className="font-semibold">Read-only link created</p>
-                  <p className="text-[13px] leading-normal text-muted">
+                  <p className="text-sm leading-normal text-muted lg:text-[13px]">
                     Anyone with this link can view this artifact — no sign-in, and they can&apos;t see the rest of the thread.
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    <input readOnly value={share.url} aria-label="Snapshot link" onFocus={(e) => e.target.select()} className="h-9 min-w-[200px] flex-1 rounded-lg border border-edge bg-ink px-2.5 font-mono text-xs text-fg" />
+                  <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap">
+                    <input readOnly value={share.url} aria-label="Snapshot link" onFocus={(e) => e.target.select()} className="col-span-2 h-11 min-w-[200px] flex-1 rounded-[10px] border border-edge bg-ink px-3 font-mono text-[13px] text-fg lg:h-9 lg:rounded-lg lg:px-2.5 lg:text-xs" />
                     <CopyLink url={share.url} />
-                    <a href={share.url} target="_blank" rel="noopener noreferrer" className="flex h-9 items-center rounded-lg border border-edge px-3 text-[13px] text-soft hover:text-fg">Open</a>
-                    <button type="button" onClick={revokeShare} className="h-9 rounded-lg border border-edge px-3 text-[13px] text-soft hover:border-coral hover:text-coral">Revoke</button>
+                    <a href={share.url} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center rounded-[10px] border border-edge px-3 text-sm text-soft hover:text-fg lg:h-9 lg:rounded-lg lg:text-[13px]">Open</a>
+                    <button type="button" onClick={revokeShare} className="h-11 rounded-[10px] border border-edge px-3 text-sm text-coral hover:border-coral hover:text-coral lg:h-9 lg:rounded-lg lg:text-[13px] lg:text-soft">Revoke</button>
                   </div>
                 </>
               )}
             </div>
+            </>
           )}
 
-          <div className="flex min-h-0 flex-1 flex-col p-4">
+          <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
             {selected ? (
               <ArtifactBody artifact={selected} tab={tab} />
             ) : (
@@ -550,7 +663,7 @@ function CopyLink({ url }: { url: string }) {
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
-      className="h-9 rounded-lg bg-violet px-3.5 text-[13px] font-semibold text-violet-ink hover:bg-violet-hi"
+      className="col-span-2 h-12 rounded-xl bg-violet px-3.5 text-[15px] font-semibold text-violet-ink hover:bg-violet-hi lg:h-9 lg:rounded-lg lg:text-[13px]"
     >
       {done ? "Copied" : "Copy link"}
     </button>
@@ -570,7 +683,7 @@ function AssistantMessage({
 }) {
   const segments = parseSegments(message.content, message.id);
   return (
-    <div className="flex max-w-[92%] gap-3">
+    <div className="flex max-w-full gap-2.5 lg:max-w-[92%] lg:gap-3">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-edge bg-raised">
         <Spark />
       </span>
@@ -588,7 +701,7 @@ function AssistantMessage({
               key={s.artifact.key}
               type="button"
               onClick={() => onSelect(s.artifact.key)}
-              className={`flex max-w-[360px] items-center gap-3 rounded-xl border bg-surface px-3 py-2.5 text-left ${selectedKey === s.artifact.key ? "border-violet" : "border-edge hover:border-violet/60"}`}
+              className={`flex min-h-14 w-full max-w-[360px] items-center gap-3 rounded-xl border lg:w-auto bg-surface px-3 py-2.5 text-left ${selectedKey === s.artifact.key ? "border-violet" : "border-edge hover:border-violet/60"}`}
             >
               <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-violet-tint text-violet">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5" /></svg>

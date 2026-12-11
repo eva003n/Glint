@@ -160,7 +160,7 @@ export function CopyButton({ text, label = "Copy code" }: { text: string; label?
           /* clipboard blocked: nothing useful to do */
         }
       }}
-      className="flex h-9 w-9 items-center justify-center rounded-lg border border-edge text-soft hover:border-violet hover:text-fg"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-edge text-soft hover:border-violet hover:text-fg lg:h-9 lg:w-9 lg:rounded-lg"
     >
       {done ? (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
@@ -173,9 +173,9 @@ export function CopyButton({ text, label = "Copy code" }: { text: string; label?
 
 export function Tabs({ tab, onChange }: { tab: "preview" | "code"; onChange: (t: "preview" | "code") => void }) {
   const cls = (t: string) =>
-    `h-[30px] rounded-[7px] px-3 text-[13px] ${tab === t ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`;
+    `h-[38px] flex-1 rounded-[8px] px-3 text-[13px] lg:h-[30px] lg:flex-none lg:rounded-[7px] ${tab === t ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`;
   return (
-    <div role="tablist" aria-label="Preview view" className="flex gap-1 rounded-[10px] border border-line-2 bg-surface-2 p-[3px]">
+    <div role="tablist" aria-label="Preview view" className="flex flex-1 gap-1 rounded-[11px] border border-line-2 bg-surface-2 p-[3px] lg:flex-none lg:rounded-[10px]">
       <button type="button" role="tab" aria-selected={tab === "preview"} className={cls("preview")} onClick={() => onChange("preview")}>Preview</button>
       <button type="button" role="tab" aria-selected={tab === "code"} className={cls("code")} onClick={() => onChange("code")}>Code</button>
     </div>
@@ -200,7 +200,8 @@ export function ArtifactBody({ artifact, tab }: { artifact: ViewerArtifact; tab:
     <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-line-2">
       <div className="flex items-center gap-2 border-b border-line-2 bg-surface-2 px-3 py-2 text-xs text-muted">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" strokeWidth="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-        Sandboxed preview · scripts, forms and top-navigation blocked
+        <span className="lg:hidden">Sandboxed · scripts and forms blocked</span>
+        <span className="hidden lg:inline">Sandboxed preview · scripts, forms and top-navigation blocked</span>
       </div>
       <div className="flex flex-1 flex-col bg-ink">
         {artifact.kind === "html" && <SandboxFrame srcDoc={htmlDoc} title={`${artifact.filename} preview`} />}

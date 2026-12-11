@@ -33,20 +33,34 @@ export default async function LoginPage(props: PageProps<"/login">) {
   const notice = sp.error === "confirm" ? "That confirmation link is invalid or has expired. Sign in or request a new one." : null;
 
   return (
-    <div className="flex min-h-screen flex-wrap">
-      <section className="flex min-w-0 flex-[1_1_520px] flex-col gap-8 border-r border-line bg-panel px-8 py-12 sm:px-14">
-        <Logo size={34} />
-        <div className="flex max-w-[520px] flex-1 flex-col justify-center gap-5">
-          <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
+    <div className="flex min-h-dvh flex-col lg:flex-row">
+      <section className="flex min-w-0 flex-col gap-6 px-6 pb-2 pt-5 lg:flex-[1_1_520px] lg:gap-8 lg:border-r lg:border-line lg:bg-panel lg:px-14 lg:py-12">
+        <Logo size={30} />
+        <div className="flex max-w-[520px] flex-col gap-3 lg:flex-1 lg:justify-center lg:gap-5">
+          <h1 className="font-display text-[32px] font-bold leading-[1.08] tracking-tight lg:text-5xl lg:leading-[1.05]">
             Talk it through.
             <br />
             <span className="text-violet">Watch it render.</span>
           </h1>
-          <p className="text-base leading-relaxed text-muted">
+          <p className="text-[15px] leading-relaxed text-muted lg:hidden">
+            Components, diagrams and API specs, rendered live beside the conversation.
+          </p>
+          <p className="hidden text-base leading-relaxed text-muted lg:block">
             An AI workspace where every answer becomes something you can see — components, diagrams and API specs,
             rendered live beside the conversation.
           </p>
-          <ul className="mt-2 flex flex-col gap-3">
+          {/* Mobile: the three modes as compact chips */}
+          <ul className="mt-0.5 flex flex-wrap gap-1.5 lg:hidden">
+            {FEATURES.map((f) => (
+              <li key={f.name} className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs ${f.tint}`}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d={f.path} />
+                </svg>
+                {f.name}
+              </li>
+            ))}
+          </ul>
+          <ul className="mt-2 hidden flex-col gap-3 lg:flex">
             {FEATURES.map((f) => (
               <li key={f.name} className="flex items-center gap-3">
                 <span className={`flex h-9 w-9 items-center justify-center rounded-[10px] ${f.tint}`}>
@@ -61,10 +75,13 @@ export default async function LoginPage(props: PageProps<"/login">) {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-faint">Your threads are private to your account. Shared snapshots are read-only.</p>
+        <p className="hidden text-xs text-faint lg:block">Your threads are private to your account. Shared snapshots are read-only.</p>
       </section>
-      <section className="flex min-w-0 flex-[1_1_420px] items-center justify-center px-8 py-12">
+      <section className="flex min-w-0 flex-1 flex-col px-6 pb-6 pt-4 lg:flex-[1_1_420px] lg:items-center lg:justify-center lg:px-8 lg:py-12">
         <AuthForm notice={notice} />
+        <p className="mt-auto pt-10 text-xs leading-normal text-faint lg:hidden">
+          Your threads are private to your account. Shared snapshots are read-only.
+        </p>
       </section>
     </div>
   );

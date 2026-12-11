@@ -55,12 +55,12 @@ export function AuthForm({ notice }: { notice: string | null }) {
   }
 
   const tab = (m: Mode) =>
-    `h-[38px] flex-1 rounded-[9px] text-sm transition-colors ${mode === m ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`;
+    `h-10 flex-1 rounded-[9px] text-sm lg:h-[38px] transition-colors ${mode === m ? "bg-active font-medium text-fg" : "text-muted hover:text-fg"}`;
   const input =
-    "h-11 rounded-[10px] border border-edge bg-surface px-3 text-sm text-fg placeholder:text-faint focus:border-violet focus:outline-none";
+    "h-12 rounded-[10px] border border-edge bg-surface px-3.5 text-base text-fg lg:h-11 lg:px-3 lg:text-sm placeholder:text-faint focus:border-violet focus:outline-none";
 
   return (
-    <form onSubmit={submit} className="flex w-full max-w-[380px] flex-col gap-[18px]" noValidate>
+    <form onSubmit={submit} className="flex w-full max-w-[380px] flex-col gap-3.5 lg:gap-[18px]" noValidate>
       <div role="tablist" aria-label="Account" className="flex gap-1 rounded-xl border border-line-2 bg-surface-2 p-1">
         <button type="button" role="tab" aria-selected={mode === "in"} className={tab("in")} onClick={() => setMode("in")}>
           Sign in
@@ -69,7 +69,7 @@ export function AuthForm({ notice }: { notice: string | null }) {
           Create account
         </button>
       </div>
-      <h2 className="mt-1 font-display text-[26px] font-semibold">{mode === "in" ? "Welcome back" : "Create your workspace"}</h2>
+      <h2 className="mt-1 font-display text-[22px] font-semibold lg:text-[26px]">{mode === "in" ? "Welcome back" : "Create your workspace"}</h2>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="email" className="text-[13px] text-soft">Email</label>
@@ -104,11 +104,11 @@ export function AuthForm({ notice }: { notice: string | null }) {
       <button
         type="submit"
         disabled={busy || !email || !password}
-        className="h-[46px] rounded-[10px] bg-violet text-[15px] font-semibold text-violet-ink transition hover:bg-violet-hi disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-1 h-[50px] rounded-xl bg-violet lg:mt-0 lg:h-[46px] lg:rounded-[10px] text-[15px] font-semibold text-violet-ink transition hover:bg-violet-hi disabled:cursor-not-allowed disabled:opacity-60"
       >
         {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
       </button>
-      {mode === "up" && <p className="text-[13px] text-muted">We&apos;ll email a confirmation link before your first sign-in.</p>}
+      {mode === "up" && <p className="rounded-[10px] border border-line-2 bg-surface px-3 py-2.5 text-[13px] leading-normal text-muted lg:border-0 lg:bg-transparent lg:p-0">We&apos;ll email a confirmation link before your first sign-in.</p>}
     </form>
   );
 }

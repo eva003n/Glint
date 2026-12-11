@@ -7,16 +7,18 @@ export function SnapshotView({ title, kindLabel, shared, artifact }: { title: st
   const [tab, setTab] = useState<"preview" | "code">("preview");
   return (
     <>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-0 flex-[1_1_400px] flex-col gap-1.5">
-          <span className="text-xs uppercase tracking-[0.08em] text-mint">{kindLabel}</span>
-          <h1 className="font-display text-[32px] font-semibold tracking-tight">{title}</h1>
-          <span className="text-[13px] text-muted">Shared {shared} · snapshot won&apos;t change if the original thread does</span>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3.5">
+        <div className="flex min-w-0 flex-[1_1_100%] flex-col gap-1.5 lg:flex-[1_1_400px]">
+          <span className="text-[11px] uppercase tracking-[0.08em] text-mint lg:text-xs">{kindLabel}</span>
+          <h1 className="font-display text-[26px] font-semibold leading-tight tracking-tight lg:text-[32px]">{title}</h1>
+          <span className="text-[13px] leading-normal text-muted">Shared {shared} · <span className="hidden lg:inline">snapshot </span>won&apos;t change if the original thread does</span>
         </div>
-        <Tabs tab={tab} onChange={setTab} />
-        <CopyButton text={artifact.code} />
+        <div className="flex w-full items-center gap-2 lg:w-auto lg:gap-4">
+          <Tabs tab={tab} onChange={setTab} />
+          <CopyButton text={artifact.code} />
+        </div>
       </div>
-      <div className="flex min-h-[480px] flex-col">
+      <div className="flex min-h-[420px] flex-1 flex-col lg:min-h-[480px] lg:flex-none">
         <ArtifactBody artifact={artifact} tab={tab} />
       </div>
     </>
