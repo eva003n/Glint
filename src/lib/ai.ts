@@ -27,8 +27,8 @@ function provider(): Provider {
 
 export function providerLabel() {
   return provider() === "groq"
-    ? `Groq · ${process.env.GROQ_MODEL || "llama-3.3-70b-versatile"}`
-    : `Gemini · ${process.env.GEMINI_MODEL || "gemini-2.5-flash"}`;
+    ? `Groq · ${process.env.GROQ_MODEL || "openai/gpt-oss-120b"}`
+    : `Gemini · ${process.env.GEMINI_MODEL || "gemini-3.5-flash"}`;
 }
 
 /** Maps an upstream HTTP status to a message that is safe and useful to show the user. */
@@ -39,6 +39,8 @@ export function mapProviderStatus(status: number): ProviderError {
     return new ProviderError(502, "The AI provider rejected the server's credentials. The site owner needs to check the API key.");
   if (status === 400 || status === 413)
     return new ProviderError(400, "The AI provider couldn't process that request. Try a shorter or simpler message.");
+  if (status === 404)
+    return new ProviderError(502, "The configured AI model isn't available. The site owner needs to update GEMINI_MODEL or GROQ_MODEL.");
   return new ProviderError(502, "The AI provider is unavailable right now. Please try again shortly.");
 }
 
@@ -87,7 +89,7 @@ export async function openCompletionStream(opts: {
 async function openGemini({ system, history, signal }: { system: string; history: ChatTurn[]; signal?: AbortSignal }) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new ProviderError(500, "The server has no AI provider key configured.");
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
 
   let res: Response;
@@ -128,7 +130,7 @@ async function openGemini({ system, history, signal }: { system: string; history
 async function openGroq({ system, history, signal }: { system: string; history: ChatTurn[]; signal?: AbortSignal }) {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new ProviderError(500, "The server has no AI provider key configured.");
-  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
   let res: Response;
   try {
